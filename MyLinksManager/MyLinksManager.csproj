@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MyLinksManager</AssemblyName>
+    <RootNamespace>MyNewLinksEditor</RootNamespace>
+    <ApplicationTitle>MyLinks Manager</ApplicationTitle>
+    <Product>MyLinks Manager</Product>
+    <Company>Tatertodd</Company>
+    <Copyright>Copyright (C) Tatertodd 2027 - All Rights Reserved - imtatertodd@gmail.com</Copyright>
+  </PropertyGroup>
+</Project>
