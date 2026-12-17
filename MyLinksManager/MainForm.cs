@@ -28,7 +28,7 @@ public sealed class LinkItem
 
 /// <summary>
 /// Main Windows Forms application: opens/edits links, validates their URLs,
-/// saves JSON, makes dated backups, restores backups, and exports HTML.
+/// saves JSON, makes dated backups, restores backups, and exports HTM.
 /// </summary>
 public sealed class MainForm : Form
 {
@@ -53,6 +53,40 @@ public sealed class MainForm : Form
     private static readonly string RecentFileSetting = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "MyNewLinksEditor", "last-json-path.txt");
+
+    // Remember the last successfully exported HTM file separately from the JSON
+    // file setting. This stores an absolute path across application restarts.
+    // Keeping these two preferences separate preserves the existing JSON behavior.
+    private static readonly string RecentHtmSetting = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MyNewLinksEditor", "last-htm-path.txt");
+
+    // Retrieve the previous HTM destination even if the file was subsequently
+    // deleted. We can still suggest its filename and, if available, its folder.
+    private static string? ReadRecentHtmPath()
+    {
+        try
+        {
+            if (!File.Exists(RecentHtmSetting)) return null;
+            string path = File.ReadAllText(RecentHtmSetting).Trim();
+            return Path.IsPathFullyQualified(path) &&
+                   string.Equals(Path.GetExtension(path), ".htm", StringComparison.OrdinalIgnoreCase)
+                ? path : null;
+        }
+        catch { return null; } // First run or inaccessible setting: use default.
+    }
+
+    // Called ONLY after an HTM export has been written successfully. If saving
+    // this preference fails, the export itself is still usable.
+    private static void RememberHtmPath(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(RecentHtmSetting)!);
+            File.WriteAllText(RecentHtmSetting, path);
+        }
+        catch { /* Nonfatal: the next export will use the default destination. */ }
+    }
 
     // Read the last-used JSON path. Missing files or inaccessible settings are
     // harmless: the user can still choose a file manually with Open JSON.
@@ -116,7 +150,7 @@ public sealed class MainForm : Form
         Button("Save", SaveJson);
         Button("Backup", Backup);
         Button("Revert", Revert);
-        Button("Export HTML", ExportHtml);
+        Button("Export HTM", ExportHtml);
         Button("Exit", Close);
 
         // Display the two editable-by-dialog fields as read-only grid columns.
@@ -262,8 +296,11 @@ public sealed class MainForm : Form
     {
         return new FlowLayoutPanel
         {
-            Dock = DockStyle.Bottom, Height = 76, Padding = new Padding(12, 12, 16, 12),
-            FlowDirection = FlowDirection.RightToLeft, WrapContents = false
+            Dock = DockStyle.Bottom,
+            Height = 76,
+            Padding = new Padding(12, 12, 16, 12),
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false
         };
     }
 
@@ -273,8 +310,10 @@ public sealed class MainForm : Form
     {
         using var dialog = new Form
         {
-            Text = item is null ? "Add Link" : "Edit Link", ClientSize = new Size(760, 240),
-            MinimumSize = new Size(530, 300), StartPosition = FormStartPosition.CenterParent,
+            Text = item is null ? "Add Link" : "Edit Link",
+            ClientSize = new Size(760, 240),
+            MinimumSize = new Size(530, 300),
+            StartPosition = FormStartPosition.CenterParent,
             AutoScaleMode = AutoScaleMode.Font
         };
         var fields = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 22, 16, 8), ColumnCount = 2, RowCount = 2 };
@@ -320,7 +359,7 @@ public sealed class MainForm : Form
     }
 
     // Show every invalid link, including its original record number and reason.
-    // Edit or Delete updates the same list used by Save and HTML export.
+    // Edit or Delete updates the same list used by Save and HTM export.
     // Display invalid entries and allow correction or deletion without losing
     // the original overall list or silently writing changes to disk.
     private void ReviewInvalidLinks()
@@ -328,12 +367,19 @@ public sealed class MainForm : Form
         if (currentFile is null) { MessageBox.Show(this, "Open a JSON file first."); return; }
         using var dialog = new Form
         {
-            Text = "Review Invalid Links", ClientSize = new Size(850, 460),
-            MinimumSize = new Size(600, 360), StartPosition = FormStartPosition.CenterParent,
+            Text = "Review Invalid Links",
+            ClientSize = new Size(850, 460),
+            MinimumSize = new Size(600, 360),
+            StartPosition = FormStartPosition.CenterParent,
             AutoScaleMode = AutoScaleMode.Font
         };
-        var notice = new Label { Dock = DockStyle.Top, Height = 45, Padding = new Padding(12),
-            Text = "Select a problem record, then Edit or Delete it. Changes are not written until Save." };
+        var notice = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 45,
+            Padding = new Padding(12),
+            Text = "Select a problem record, then Edit or Delete it. Changes are not written until Save."
+        };
         var list = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true, Font = new Font("Consolas", 10) };
         List<LinkItem> problems = new();
         // Rebuild the invalid-only list after every edit/delete, keeping
@@ -451,7 +497,7 @@ public sealed class MainForm : Form
         string path = RequireFile();
         int invalid = links.Count(x => !Valid(x));
         if (invalid > 0 && MessageBox.Show(this,
-            $"{invalid} link(s) still have a missing name or invalid HTTP/HTTPS/Edge URL. Save them anyway?\nYou can fix them later; HTML export will omit these entries.",
+            $"{invalid} link(s) still have a missing name or invalid HTTP/HTTPS/Edge URL. Save them anyway?\nYou can fix them later; HTM export will omit these entries.",
             "Unresolved Links", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         // Preserve the prior version before replacing it, then also snapshot the new saved file.
         string prior = Snapshot(path);
@@ -498,8 +544,10 @@ public sealed class MainForm : Form
         if (options.Count == 0) { MessageBox.Show(this, "No dated backups were found in this folder."); return; }
         using var dialog = new Form
         {
-            Text = "Select Backup to Revert", ClientSize = new Size(680, 465),
-            MinimumSize = new Size(570, 350), StartPosition = FormStartPosition.CenterParent,
+            Text = "Select Backup to Revert",
+            ClientSize = new Size(680, 465),
+            MinimumSize = new Size(570, 350),
+            StartPosition = FormStartPosition.CenterParent,
             AutoScaleMode = AutoScaleMode.Font
         };
         var list = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true };
@@ -526,9 +574,9 @@ public sealed class MainForm : Form
         SetStatus("Reverted from " + Path.GetFileName(selectedPath) + ". Safety backup: " + Path.GetFileName(safety));
     }
 
-    // Export valid links as alphabetically ordered, HTML-encoded anchors.
+    // Export valid links as alphabetically ordered, HTML-encoded HTM anchors.
     // Invalid entries are omitted if the user chooses to proceed; unsaved
-    // edits require consent before they are included in generated HTML.
+    // edits require consent before they are included in generated HTM.
     private void ExportHtml()
     {
         RequireFile();
@@ -537,7 +585,7 @@ public sealed class MainForm : Form
         {
             var choice = MessageBox.Show(this,
                 $"{invalid} invalid links found.\nYes: export valid links only.\nNo: review/correct invalid links now.\nCancel: stop export.",
-                "Export HTML Options", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                "Export HTM Options", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.Cancel) return;
             if (choice == DialogResult.No)
             {
@@ -546,11 +594,38 @@ public sealed class MainForm : Form
                 return;
             }
         }
-        if (dirty && MessageBox.Show(this, "HTML will include unsaved changes. Continue?", "Export HTML",
+        if (dirty && MessageBox.Show(this, "HTM will include unsaved changes. Continue?", "Export HTM",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        using var dialog = new SaveFileDialog { Title = "Save TaterTodd's Links HTML", Filter = "HTML files (*.html)|*.html",
-            DefaultExt = "html", FileName = "TaterToddsLinks.html", InitialDirectory = Path.GetDirectoryName(currentFile) };
+        // Offer the absolute filename and folder from the last completed export.
+        // On first use, suggest TaterToddsLinks.htm next to the opened JSON.
+        // If its original folder no longer exists, fall back to the JSON folder.
+        string? lastHtmPath = ReadRecentHtmPath();
+        string defaultFolder = Path.GetDirectoryName(currentFile)!;
+        string suggestedFolder = lastHtmPath is null ? defaultFolder : Path.GetDirectoryName(lastHtmPath)!;
+        if (!Directory.Exists(suggestedFolder)) suggestedFolder = defaultFolder;
+        string suggestedName = lastHtmPath is null
+            ? "TaterToddsLinks.htm" : Path.GetFileName(lastHtmPath);
+
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export TaterTodd's Links as HTM",
+            Filter = "HTM files (*.htm)|*.htm",
+            DefaultExt = "htm",
+            AddExtension = true,
+            FileName = suggestedName,
+            InitialDirectory = suggestedFolder,
+            OverwritePrompt = true
+        };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        // The export format requested is .htm, even when the user types another
+        // extension. Do not silently overwrite a differently named existing file.
+        string outputPath = Path.ChangeExtension(dialog.FileName, ".htm");
+        if (!string.Equals(outputPath, dialog.FileName, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(outputPath) &&
+            MessageBox.Show(this, $"'{outputPath}' already exists. Replace it?",
+                "Confirm HTM Overwrite", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning) != DialogResult.Yes) return;
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html>");
         sb.AppendLine("<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
@@ -560,7 +635,10 @@ public sealed class MainForm : Form
         foreach (var link in links.Where(Valid).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
             sb.AppendLine("<li><a href=\"" + WebUtility.HtmlEncode(link.Url) + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + WebUtility.HtmlEncode(link.Name) + "</a></li>");
         sb.AppendLine("</ul></body></html>");
-        File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(false));
-        SetStatus("HTML exported: " + dialog.FileName);
+        // Persist the destination only after writing succeeds. The next run's
+        // Export HTM dialog will preselect the exact same file and folder.
+        File.WriteAllText(outputPath, sb.ToString(), new UTF8Encoding(false));
+        RememberHtmPath(outputPath);
+        SetStatus("HTM exported: " + outputPath);
     }
 }

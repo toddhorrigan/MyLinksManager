@@ -11,5 +11,8 @@
     <Product>MyLinks Manager</Product>
     <Company>Tatertodd</Company>
     <Copyright>Copyright (C) Tatertodd 2027 - All Rights Reserved - imtatertodd@gmail.com</Copyright>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>
 </Project>
